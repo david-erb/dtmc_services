@@ -1,0 +1,27 @@
+prefix: DTSERVICE_CONSTANTS_
+
+base_constants:
+  - name: SERVICE_MODEL_NUMBER_START
+    value: 31000
+
+# Enum definitions
+enums:
+
+  - name: SERVICE_MODEL
+    base_constant: SERVICE_MODEL_NUMBER_START
+    values:
+      - name: IOX2BQ
+        value: 1
+      - name: BQ2IOX
+        value: 2
+      - name: ADC2BQ
+        value: 3
+      - name: BQ2CB
+        value: 4
+      - name: BQ2ADC
+        value: 5
+      - name: BQ2FRAMED_IOX
+        value: 6
+      - name: HTTPD
+        value: 7
+
