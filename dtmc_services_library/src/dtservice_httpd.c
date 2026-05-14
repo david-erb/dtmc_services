@@ -146,6 +146,19 @@ cleanup:
 }
 
 // --------------------------------------------------------------------------------------
+dterr_t*
+dtservice_httpd_set_stop_poll( //
+  dtservice_httpd_t* self,
+  dtservice_stop_poll_fn fn,
+  void* context)
+{
+    (void)self;
+    (void)fn;
+    (void)context;
+    return NULL;
+}
+
+// --------------------------------------------------------------------------------------
 // do business logic, blocking until error
 
 dterr_t*
@@ -154,8 +167,11 @@ dtservice_httpd_happy_loop(dtservice_httpd_t* self)
     dterr_t* dterr = NULL;
     bool is_phase_rx = true;
 
-    // dthttpd conveniently has a blocking loop
+    // start the http daemon thread running
     DTERR_C(dthttpd_loop(self->config.httpserver_handle));
+
+    // block for it to finish (which will be when it encounters an error, since it loops forever until then)
+    DTERR_C(dthttpd_join(self->config.httpserver_handle, DTTIMEOUT_FOREVER, NULL));
 
 cleanup:
     if (dterr)
@@ -290,7 +306,6 @@ dtservice_httpd_to_string(dtservice_httpd_t* self, char* buffer, int32_t buffer_
 {
     dterr_t* dterr = NULL;
     char* s = NULL;
-    char* g = " ";
 
     DTERR_ASSERT_NOT_NULL(self);
     DTERR_ASSERT_NOT_NULL(buffer);
@@ -301,17 +316,17 @@ dtservice_httpd_to_string(dtservice_httpd_t* self, char* buffer, int32_t buffer_
         goto cleanup;
     }
 
-    s = dtstr_concat_format(s, g, "dtservice_httpd");
+    s = dtstr_concat_format(s, NULL, "dtservice_httpd");
+    DTERR_C(dthttpd_concat_format(self->config.httpserver_handle, s, " ", &s));
 
     int32_t len = buffer_size - 1;
-    if (strlen(s) < len)
-        len = strlen(s);
-    memcpy(buffer, s, len);
+    if (strlen(s) < (size_t)len)
+        len = (int32_t)strlen(s);
+    memcpy(buffer, s, (size_t)len);
     buffer[len] = '\0';
 
 cleanup:
     dtstr_dispose(s);
-
     return dterr;
 }
 

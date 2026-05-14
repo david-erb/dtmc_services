@@ -1,3 +1,13 @@
+/*
+ * dtservice_bq2adc -- Service that dequeues framed ADC data and delivers it via callback.
+ *
+ * Pulls framed buffers from a full buffer queue, deframes scan data under the configured
+ * topic string, and delivers each scan to a caller-supplied callback. Recycled buffers
+ * return to the free queue. Intended as the receive side of an adc2bq pipeline where ADC
+ * scan data crosses a transport boundary before final processing.
+ *
+ * cdox v1.0.2
+ */
 #pragma once
 
 #include <stdbool.h>

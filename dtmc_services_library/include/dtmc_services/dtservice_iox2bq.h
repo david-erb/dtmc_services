@@ -1,3 +1,13 @@
+/*
+ * dtservice_iox2bq -- Service that reads an IOX transport and delivers data to a buffer queue.
+ *
+ * Polls a dtiox channel for incoming bytes, copies each received payload into a buffer
+ * drawn from a free queue, and pushes the filled buffer into a full queue for downstream
+ * consumers. Supports a stop-poll callback so the read loop can yield cleanly on a
+ * commanded shutdown without blocking the service supervisor.
+ *
+ * cdox v1.0.2
+ */
 #pragma once
 
 #include <stdbool.h>
@@ -35,6 +45,8 @@ extern dterr_t*
 dtservice_iox2bq_init(dtservice_iox2bq_t* self);
 extern dterr_t*
 dtservice_iox2bq_configure(dtservice_iox2bq_t* self, dtservice_iox2bq_config_t* config);
+extern dterr_t*
+dtservice_iox2bq_set_stop_poll(dtservice_iox2bq_t* self, dtservice_stop_poll_fn fn, void* context);
 extern dterr_t*
 dtservice_iox2bq_happy_loop(dtservice_iox2bq_t* self);
 extern dterr_t*

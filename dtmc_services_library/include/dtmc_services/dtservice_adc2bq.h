@@ -1,3 +1,13 @@
+/*
+ * dtservice_adc2bq -- Service that reads ADC scans and delivers them to a buffer queue.
+ *
+ * Drives a dtadc device through its activate/scan-callback interface, frames each scan
+ * under a configurable topic string, and pushes the result into a full buffer queue while
+ * recycling buffers from a paired free queue. The happy_loop/recover cycle handles
+ * transient ADC errors with a configurable cooldown before re-activating.
+ *
+ * cdox v1.0.2
+ */
 #pragma once
 
 #include <stdbool.h>

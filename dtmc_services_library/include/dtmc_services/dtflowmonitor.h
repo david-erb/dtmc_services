@@ -1,3 +1,13 @@
+/*
+ * dtflowmonitor -- Per-service throughput tracker for diagnostic output.
+ *
+ * Tracks the most-recently observed rx and tx byte counts for a named service handle
+ * and computes incremental throughput when polled. dtflowmonitor_concat_rxtx appends
+ * a human-readable rate string to a caller-managed buffer, suitable for embedding in
+ * periodic status log lines across a fleet of running services.
+ *
+ * cdox v1.0.2
+ */
 #pragma once
 
 #include <stdbool.h>

@@ -55,6 +55,9 @@ typedef struct dtservice_bq2adc_t
     dtframer_handle framer;
     int32_t decoded_buffer_length;
 
+    dtservice_stop_poll_fn stop_poll_fn;
+    void* stop_poll_context;
+
     bool is_configured;
 
     my_metrics_t metrics;
@@ -167,6 +170,21 @@ cleanup:
 }
 
 // --------------------------------------------------------------------------------------
+dterr_t*
+dtservice_bq2adc_set_stop_poll( //
+  dtservice_bq2adc_t* self,
+  dtservice_stop_poll_fn fn,
+  void* context)
+{
+    dterr_t* dterr = NULL;
+    DTERR_ASSERT_NOT_NULL(self);
+    self->stop_poll_fn = fn;
+    self->stop_poll_context = context;
+cleanup:
+    return dterr;
+}
+
+// --------------------------------------------------------------------------------------
 // do business logic, blocking until error
 
 dterr_t*
@@ -201,6 +219,16 @@ dtservice_bq2adc_happy_loop(dtservice_bq2adc_t* self)
             // return the buffer to the free pool after absorbing it into the framer
             DTERR_C(dtbufferqueue_put(self->config.free_bq, buffer, DTTIMEOUT_NOWAIT, &was_timeout));
             buffer = NULL;
+        }
+        else
+        {
+            if (self->stop_poll_fn)
+            {
+                bool should_stop = false;
+                DTERR_C(self->stop_poll_fn(self->stop_poll_context, &should_stop));
+                if (should_stop)
+                    goto cleanup;
+            }
         }
     }
 

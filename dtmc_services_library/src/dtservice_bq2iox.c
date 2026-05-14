@@ -35,6 +35,7 @@ typedef struct my_metrics_t
     char rx_message[MY_METRIC_MESSAGE_MAX_LENGTH];
     int32_t tx_call_count;
     int32_t tx_byte_count;
+    int32_t tx_drop_count;
     char tx_message[MY_METRIC_MESSAGE_MAX_LENGTH];
 } my_metrics_t;
 
@@ -47,6 +48,9 @@ typedef struct dtservice_bq2iox_t
     int32_t recovery_counter;
     dtlock_handle lock;
     dtservice_status_t status;
+
+    dtservice_stop_poll_fn stop_poll_fn;
+    void* stop_poll_context;
 
     bool is_configured;
 
@@ -61,6 +65,8 @@ static dterr_t*
 dtservice_bq2iox__bump_tx_metrics(dtservice_bq2iox_t* self, int32_t bytes_sent, dterr_t* error);
 static void
 dtservice_bq2iox__bump_error_metric(dtservice_bq2iox_t* self, dterr_t* error, char* metric_message);
+static void
+dtservice_bq2iox__bump_dropped_metric(dtservice_bq2iox_t* self, int32_t remaining);
 
 // --------------------------------------------------------------------------------------
 // Create a new instance, allocating memory as needed
@@ -132,6 +138,21 @@ cleanup:
 }
 
 // --------------------------------------------------------------------------------------
+dterr_t*
+dtservice_bq2iox_set_stop_poll( //
+  dtservice_bq2iox_t* self,
+  dtservice_stop_poll_fn fn,
+  void* context)
+{
+    dterr_t* dterr = NULL;
+    DTERR_ASSERT_NOT_NULL(self);
+    self->stop_poll_fn = fn;
+    self->stop_poll_context = context;
+cleanup:
+    return dterr;
+}
+
+// --------------------------------------------------------------------------------------
 // do business logic, blocking until error
 
 dterr_t*
@@ -156,6 +177,13 @@ dtservice_bq2iox_happy_loop(dtservice_bq2iox_t* self)
 
         if (was_timeout)
         {
+            if (self->stop_poll_fn)
+            {
+                bool should_stop = false;
+                DTERR_C(self->stop_poll_fn(self->stop_poll_context, &should_stop));
+                if (should_stop)
+                    goto cleanup;
+            }
             continue;
         }
 
@@ -176,6 +204,9 @@ dtservice_bq2iox_happy_loop(dtservice_bq2iox_t* self)
         }
 
         DTERR_C(dtservice_bq2iox__bump_tx_metrics(self, offset, NULL));
+
+        // bump dropped metric if we weren't able to write the whole buffer
+        dtservice_bq2iox__bump_dropped_metric(self, remaining);
 
         DTERR_C(dtbufferqueue_put(self->config.free_bq, buffer, DTTIMEOUT_NOWAIT, &was_timeout));
         buffer = NULL;
@@ -423,4 +454,21 @@ dtservice_bq2iox__bump_error_metric(dtservice_bq2iox_t* self, dterr_t* error, ch
     {
         strcpy(metric_message, "ok");
     }
+}
+
+// --------------------------------------------------------------------------------------
+static void
+dtservice_bq2iox__bump_dropped_metric(dtservice_bq2iox_t* self, int32_t remaining)
+{
+    if (remaining <= 0)
+        return;
+
+    DTCORE_HELPER_ADD32(self->metrics.tx_drop_count, remaining);
+
+    snprintf( //
+      self->metrics.tx_message,
+      MY_METRIC_MESSAGE_MAX_LENGTH - 1,
+      "dropped %" PRId32 " bytes",
+      self->metrics.tx_drop_count);
+    self->metrics.tx_message[MY_METRIC_MESSAGE_MAX_LENGTH - 1] = '\0';
 }

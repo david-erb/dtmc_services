@@ -20,6 +20,7 @@ if (ZEPHYR_BASE OR DEFINED Zephyr_FOUND)
     )
 
     zephyr_library_link_libraries(
+        dtmc_base_library
         dtcore_library
     )
     
@@ -29,7 +30,7 @@ elseif(DEFINED ENV{IDF_PATH})
     idf_component_register(
         SRCS ${MY_SOURCES}
         INCLUDE_DIRS include
-        REQUIRES dtcore_library
+        REQUIRES dtcore_library dtmc_base_library
     )
 
 else()

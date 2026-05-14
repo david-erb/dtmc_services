@@ -52,6 +52,9 @@ typedef struct dtservice_iox2bq_t
 
     my_metrics_t metrics;
 
+    dtservice_stop_poll_fn stop_poll_fn;
+    void* stop_poll_context;
+
     bool is_configured;
 } dtservice_iox2bq_t;
 
@@ -147,6 +150,23 @@ cleanup:
 }
 
 // --------------------------------------------------------------------------------------
+dterr_t*
+dtservice_iox2bq_set_stop_poll( //
+  dtservice_iox2bq_t* self,
+  dtservice_stop_poll_fn fn,
+  void* context)
+{
+    dterr_t* dterr = NULL;
+    DTERR_ASSERT_NOT_NULL(self);
+
+    self->stop_poll_fn = fn;
+    self->stop_poll_context = context;
+
+cleanup:
+    return dterr;
+}
+
+// --------------------------------------------------------------------------------------
 // do business logic, blocking until error
 
 dterr_t*
@@ -155,7 +175,6 @@ dtservice_iox2bq_happy_loop(dtservice_iox2bq_t* self)
     dterr_t* dterr = NULL;
     bool is_phase_rx = true;
     dtbuffer_t* buffer = NULL;
-    bool is_attached = false;
 
     DTERR_C(dtservice_iox2bq__bump_rx_metrics(self, 0, NULL));
     DTERR_C(dtservice_iox2bq__bump_tx_metrics(self, 0, NULL));
@@ -172,6 +191,13 @@ dtservice_iox2bq_happy_loop(dtservice_iox2bq_t* self)
         DTERR_C(dtsemaphore_wait(self->rx_semaphore_handle, self->config.poll_timeout_ms, &was_timeout));
         if (was_timeout)
         {
+            if (self->stop_poll_fn)
+            {
+                bool should_stop = false;
+                DTERR_C(self->stop_poll_fn(self->stop_poll_context, &should_stop));
+                if (should_stop)
+                    goto cleanup;
+            }
             continue;
         }
 

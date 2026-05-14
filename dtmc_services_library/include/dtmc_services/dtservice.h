@@ -1,3 +1,15 @@
+/*
+ * dtservice -- Vtable-based service facade for uniform lifecycle dispatch.
+ *
+ * Defines the interface contract shared by all service implementations: an opaque handle,
+ * a five-state lifecycle enum, and a virtual dispatch table covering happy_loop, recover,
+ * get_status, get_metrics, to_string, dispose, and set_stop_poll. Companion macros
+ * DTSERVICE_DECLARE_API and DTSERVICE_INIT_VTABLE reduce the per-implementation wiring to
+ * a single line each, while DTSERVICE_COMMON_MEMBERS enforces the struct layout required
+ * by the model-number registry.
+ *
+ * cdox v1.0.2
+ */
 #pragma once
 
 #include <stdbool.h>
@@ -40,6 +52,12 @@ typedef struct dtservice_status_t
 #define DTSERVICE_GET_METRICS_PARAMS , kvp_list
 #define DTSERVICE_TO_STRING_ARGS , char *out_string, int32_t out_string_size
 #define DTSERVICE_TO_STRING_PARAMS , out_string, out_string_size
+#define DTSERVICE_SET_STOP_POLL_ARGS , dtservice_stop_poll_fn fn, void* context
+#define DTSERVICE_SET_STOP_POLL_PARAMS , fn, context
+
+// stop-poll callback: called periodically by a service's happy loop to check whether a
+// commanded stop is pending.  Return should_stop=true to cause the loop to exit cleanly.
+typedef dterr_t* (*dtservice_stop_poll_fn)(void* context, bool* should_stop);
 
 // delegates
 typedef dterr_t* (*dtservice_happy_loop_fn)(void* self DTSERVICE_HAPPY_LOOP_ARGS);
@@ -48,6 +66,7 @@ typedef dterr_t* (*dtservice_get_status_fn)(void* self DTSERVICE_GET_STATUS_ARGS
 typedef dterr_t* (*dtservice_get_metrics_fn)(void* self DTSERVICE_GET_METRICS_ARGS);
 typedef dterr_t* (*dtservice_to_string_fn)(void* self DTSERVICE_TO_STRING_ARGS);
 typedef void (*dtservice_dispose_fn)(void* self);
+typedef dterr_t* (*dtservice_set_stop_poll_fn)(void* self, dtservice_stop_poll_fn fn, void* context);
 
 // virtual table type
 typedef struct dtservice_vt_t
@@ -58,6 +77,7 @@ typedef struct dtservice_vt_t
     dtservice_get_metrics_fn get_metrics;
     dtservice_to_string_fn to_string;
     dtservice_dispose_fn dispose;
+    dtservice_set_stop_poll_fn set_stop_poll;
 } dtservice_vt_t;
 
 // vtable registration
@@ -79,6 +99,8 @@ extern dterr_t*
 dtservice_to_string(dtservice_handle handle DTSERVICE_TO_STRING_ARGS);
 extern void
 dtservice_dispose(dtservice_handle handle);
+extern dterr_t*
+dtservice_set_stop_poll(dtservice_handle handle, dtservice_stop_poll_fn fn, void* context);
 
 // declaration macro for implementations (put in their .h)
 #define DTSERVICE_DECLARE_API(NAME)                                                                                            \
@@ -87,17 +109,19 @@ dtservice_dispose(dtservice_handle handle);
     extern dterr_t* NAME##_get_status(NAME##_t* self DTSERVICE_GET_STATUS_ARGS);                                               \
     extern dterr_t* NAME##_get_metrics(NAME##_t* self DTSERVICE_GET_METRICS_ARGS);                                             \
     extern dterr_t* NAME##_to_string(NAME##_t* self DTSERVICE_TO_STRING_ARGS);                                                 \
-    extern void NAME##_dispose(NAME##_t* self);
+    extern void NAME##_dispose(NAME##_t* self);                                                                                \
+    extern dterr_t* NAME##_set_stop_poll(NAME##_t* self DTSERVICE_SET_STOP_POLL_ARGS);
 
 // vtable init macro (put in .c)
 #define DTSERVICE_INIT_VTABLE(NAME)                                                                                            \
     static dtservice_vt_t NAME##_vt = {                                                                                        \
-        .happy_loop = (dtservice_happy_loop_fn)NAME##_happy_loop,                                                              \
-        .recover = (dtservice_recover_fn)NAME##_recover,                                                                       \
-        .get_status = (dtservice_get_status_fn)NAME##_get_status,                                                              \
-        .get_metrics = (dtservice_get_metrics_fn)NAME##_get_metrics,                                                           \
-        .to_string = (dtservice_to_string_fn)NAME##_to_string,                                                                 \
-        .dispose = (dtservice_dispose_fn)NAME##_dispose,                                                                       \
+        .happy_loop    = (dtservice_happy_loop_fn)NAME##_happy_loop,                                                           \
+        .recover       = (dtservice_recover_fn)NAME##_recover,                                                                 \
+        .get_status    = (dtservice_get_status_fn)NAME##_get_status,                                                           \
+        .get_metrics   = (dtservice_get_metrics_fn)NAME##_get_metrics,                                                         \
+        .to_string     = (dtservice_to_string_fn)NAME##_to_string,                                                             \
+        .dispose       = (dtservice_dispose_fn)NAME##_dispose,                                                                 \
+        .set_stop_poll = (dtservice_set_stop_poll_fn)NAME##_set_stop_poll,                                                     \
     };
 
 // expected base members in all adc structs

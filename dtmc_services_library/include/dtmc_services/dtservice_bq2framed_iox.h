@@ -1,3 +1,13 @@
+/*
+ * dtservice_bq2framed_iox -- Service that frames buffer queue data and writes it to an IOX transport.
+ *
+ * Dequeues buffers from a full buffer queue, wraps each payload in a framing envelope
+ * under the configured topic string, and writes the result to a dtiox channel. Recycled
+ * buffers return to the free queue. Designed for transmit-side pipeline stages where
+ * structured messages must be distinguished from raw byte streams on a shared transport.
+ *
+ * cdox v1.0.2
+ */
 #pragma once
 
 #include <stdbool.h>

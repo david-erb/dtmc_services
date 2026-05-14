@@ -47,6 +47,7 @@ DTVTABLE_DISPATCH(dtservice, recover, DTSERVICE_RECOVER_ARGS, DTSERVICE_RECOVER_
 DTVTABLE_DISPATCH(dtservice, get_status, DTSERVICE_GET_STATUS_ARGS, DTSERVICE_GET_STATUS_PARAMS, dterr_t*)
 DTVTABLE_DISPATCH(dtservice, get_metrics, DTSERVICE_GET_METRICS_ARGS, DTSERVICE_GET_METRICS_PARAMS, dterr_t*)
 DTVTABLE_DISPATCH(dtservice, to_string, DTSERVICE_TO_STRING_ARGS, DTSERVICE_TO_STRING_PARAMS, dterr_t*)
+DTVTABLE_DISPATCH(dtservice, set_stop_poll, DTSERVICE_SET_STOP_POLL_ARGS, DTSERVICE_SET_STOP_POLL_PARAMS, dterr_t*)
 
 // --------------------------------------------------------------------------------------------
 void

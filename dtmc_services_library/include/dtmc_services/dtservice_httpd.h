@@ -1,3 +1,13 @@
+/*
+ * dtservice_httpd -- Service that runs an HTTP server under the dtservice lifecycle.
+ *
+ * Wraps a dthttpd instance in the happy_loop/recover pattern so the HTTP server
+ * participates in supervised multi-service execution. On error, a configurable cooldown
+ * elapses before the server is stopped, joined with a bounded timeout, and restarted.
+ * An associated dtrpc_registry wires POST endpoints at configure time.
+ *
+ * cdox v1.0.2
+ */
 #pragma once
 
 #include <stdbool.h>

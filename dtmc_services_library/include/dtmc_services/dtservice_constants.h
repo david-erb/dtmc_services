@@ -1,3 +1,13 @@
+/*
+ * dtservice_constants -- Integer model-number assignments for all service types.
+ *
+ * Auto-generated from YAML. Maps each service variant (iox2bq, bq2iox, adc2bq, bq2cb,
+ * bq2adc, bq2framed_iox, httpd) to a unique integer constant in the 31000 range,
+ * consumed by the dtservice vtable registry to route dispatch calls to the correct
+ * implementation.
+ *
+ * cdox v1.0.2
+ */
 // Auto-generated from YAML
 #pragma once
 

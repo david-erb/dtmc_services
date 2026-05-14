@@ -55,6 +55,9 @@ typedef struct dtservice_bq2framed_iox_t
     dtframer_handle framer;
     int32_t decoded_buffer_length;
 
+    dtservice_stop_poll_fn stop_poll_fn;
+    void* stop_poll_context;
+
     bool is_configured;
 
     my_metrics_t metrics;
@@ -159,6 +162,21 @@ cleanup:
 }
 
 // --------------------------------------------------------------------------------------
+dterr_t*
+dtservice_bq2framed_iox_set_stop_poll( //
+  dtservice_bq2framed_iox_t* self,
+  dtservice_stop_poll_fn fn,
+  void* context)
+{
+    dterr_t* dterr = NULL;
+    DTERR_ASSERT_NOT_NULL(self);
+    self->stop_poll_fn = fn;
+    self->stop_poll_context = context;
+cleanup:
+    return dterr;
+}
+
+// --------------------------------------------------------------------------------------
 // do business logic, blocking until error
 
 dterr_t*
@@ -184,20 +202,39 @@ dtservice_bq2framed_iox_happy_loop(dtservice_bq2framed_iox_t* self)
 
         if (!was_timeout)
         {
-
             DTERR_C(dtservice_bq2framed_iox__bump_rx_metrics(self, buffer->length, NULL));
 
             is_rx_phase = false;
 
-            // decode the scan data from the bitstream
-            DTERR_C(dtframer_decode( //
+            dterr_t* tx_err = dtframer_decode( //
               self->framer,
               buffer->payload,
-              buffer->length));
+              buffer->length);
 
-            // return the buffer to the free pool after absorbing it into the framer
+            // return the buffer to the free pool regardless of write outcome
             DTERR_C(dtbufferqueue_put(self->config.free_bq, buffer, DTTIMEOUT_NOWAIT, &was_timeout));
             buffer = NULL;
+
+            if (tx_err)
+            {
+                // client disconnected — re-accept on the existing listen socket without exiting
+                dtlog_dterr(TAG, tx_err);
+                DTERR_C(dtservice_bq2framed_iox__bump_tx_metrics(self, 0, tx_err));
+                dterr_dispose(tx_err);
+
+                DTERR_C(dtiox_attach(self->config.iox_handle));
+                DTERR_C(dtiox_enable(self->config.iox_handle, true));
+            }
+        }
+        else
+        {
+            if (self->stop_poll_fn)
+            {
+                bool should_stop = false;
+                DTERR_C(self->stop_poll_fn(self->stop_poll_context, &should_stop));
+                if (should_stop)
+                    goto cleanup;
+            }
         }
     }
 

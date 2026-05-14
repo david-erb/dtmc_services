@@ -60,6 +60,7 @@ typedef struct dtservice_adc2bq_t
 
     dtsemaphore_handle flipped_semaphore;
 
+    int32_t scanlist_packed_length;
     dtbuffer_t* scanlist_packed_buffer;
 
     dtframer_handle framer;
@@ -68,6 +69,9 @@ typedef struct dtservice_adc2bq_t
     dtlock_handle lock_metrics_access;
     dtlock_handle lock_scan_callback;
     dtservice_status_t status;
+
+    dtservice_stop_poll_fn stop_poll_fn;
+    void* stop_poll_context;
 
     bool is_configured;
 
@@ -174,11 +178,11 @@ dtservice_adc2bq_configure( //
     DTERR_C(dtflipper_init(&self->_scanlist_flipper, self->scanlist1, self->scanlist2));
     self->scanlist_flipper = &self->_scanlist_flipper;
 
-    int32_t scanlist_packed_length = 0;
-    DTERR_C(dtadc_scanlist_packx_length(self->scanlist1, &scanlist_packed_length));
+    self->scanlist_packed_length = 0;
+    DTERR_C(dtadc_scanlist_packx_length(self->scanlist1, &self->scanlist_packed_length));
 
     // for packing the scanlist for the wire
-    DTERR_C(dtbuffer_create(&self->scanlist_packed_buffer, scanlist_packed_length));
+    DTERR_C(dtbuffer_create(&self->scanlist_packed_buffer, self->scanlist_packed_length));
 
     {
         dtframer_simple_t* o;
@@ -187,7 +191,7 @@ dtservice_adc2bq_configure( //
         dtframer_simple_config_t c = {
             .protocol_version = 1,
             .maximum_topic_length = 64,
-            .maximum_payload_length = scanlist_packed_length,
+            .maximum_payload_length = self->scanlist_packed_length,
             .framing_mode = DTFRAMER_SIMPLE_FRAMING_MODE_STREAM,
         };
         DTERR_C(dtframer_simple_configure(o, &c));
@@ -198,6 +202,21 @@ dtservice_adc2bq_configure( //
 
     DTERR_C(dtsemaphore_create(&self->flipped_semaphore, 0, 0));
 
+cleanup:
+    return dterr;
+}
+
+// --------------------------------------------------------------------------------------
+dterr_t*
+dtservice_adc2bq_set_stop_poll( //
+  dtservice_adc2bq_t* self,
+  dtservice_stop_poll_fn fn,
+  void* context)
+{
+    dterr_t* dterr = NULL;
+    DTERR_ASSERT_NOT_NULL(self);
+    self->stop_poll_fn = fn;
+    self->stop_poll_context = context;
 cleanup:
     return dterr;
 }
@@ -230,6 +249,13 @@ dtservice_adc2bq_happy_loop(dtservice_adc2bq_t* self)
 
         if (was_timeout)
         {
+            if (self->stop_poll_fn)
+            {
+                bool should_stop = false;
+                DTERR_C(self->stop_poll_fn(self->stop_poll_context, &should_stop));
+                if (should_stop)
+                    goto cleanup;
+            }
             continue;
         }
 
@@ -415,7 +441,12 @@ dtservice_adc2bq_to_string(dtservice_adc2bq_t* self, char* buffer, int32_t buffe
         goto cleanup;
     }
 
-    s = dtstr_concat_format(s, g, "dtservice_adc2bq");
+    s = dtstr_concat_format(s,
+      g,
+      "dtservice_adc2bq packing scanlist with %d scans and %d channels into %d bytes from adc: ",
+      self->config.scan_count,
+      self->config.channel_count,
+      self->scanlist_packed_length);
 
     char tmp[128];
     DTERR_C(dtadc_to_string(self->config.adc_handle, tmp, sizeof(tmp)));
@@ -441,6 +472,15 @@ dtservice_adc2bq_dispose(dtservice_adc2bq_t* self)
 {
     if (self == NULL)
         return;
+
+    if (self->is_configured)
+    {
+        dtadc_scanlist_dispose(self->scanlist1);
+        dtadc_scanlist_dispose(self->scanlist2);
+        dtbuffer_dispose(self->scanlist_packed_buffer);
+        dtframer_dispose(self->framer);
+        dtsemaphore_dispose(self->flipped_semaphore);
+    }
 
     dtlock_dispose(self->lock_metrics_access);
     dtlock_dispose(self->lock_scan_callback);

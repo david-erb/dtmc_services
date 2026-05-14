@@ -1,3 +1,13 @@
+/*
+ * dtservice_bq2iox -- Service that drains a buffer queue to a raw IOX transport.
+ *
+ * Dequeues buffers from a full buffer queue and writes their contents directly to a
+ * dtiox channel without framing or transformation. Recycled buffers return to the free
+ * queue. Used in pipeline stages where the transport carries implicit structure or the
+ * downstream receiver handles framing independently.
+ *
+ * cdox v1.0.2
+ */
 #pragma once
 
 #include <stdbool.h>
