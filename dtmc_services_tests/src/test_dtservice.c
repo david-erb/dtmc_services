@@ -35,9 +35,9 @@ static dterr_t*
 test_dtmc_services_dtservice_example_basic(void)
 {
     dterr_t* dterr = NULL;
-    test_service_t* svc = NULL;
+    test_dtmc_services_service_t* svc = NULL;
 
-    DTERR_C(test_service_create(&svc, 0));
+    DTERR_C(test_dtmc_services_service_create(&svc, 0));
 
     DTERR_C(dtservice_happy_loop((dtservice_handle)svc));
 
@@ -45,7 +45,7 @@ test_dtmc_services_dtservice_example_basic(void)
     DTUNITTEST_ASSERT_TRUE(svc->recover_call_count == 0);
 
 cleanup:
-    test_service_dispose(svc);
+    test_dtmc_services_service_dispose(svc);
     return dterr;
 }
 
@@ -55,10 +55,10 @@ static dterr_t*
 test_dtmc_services_dtservice_happy_loop_recover_cycle(void)
 {
     dterr_t* dterr = NULL;
-    test_service_t* svc = NULL;
+    test_dtmc_services_service_t* svc = NULL;
     int32_t fail_count = 3;
 
-    DTERR_C(test_service_create(&svc, fail_count));
+    DTERR_C(test_dtmc_services_service_create(&svc, fail_count));
 
     test_service__run_happy_loop_cycle((dtservice_handle)svc);
 
@@ -66,7 +66,7 @@ test_dtmc_services_dtservice_happy_loop_recover_cycle(void)
     DTUNITTEST_ASSERT_TRUE(svc->recover_call_count == fail_count);
 
 cleanup:
-    test_service_dispose(svc);
+    test_dtmc_services_service_dispose(svc);
     return dterr;
 }
 
@@ -76,11 +76,11 @@ static dterr_t*
 test_dtmc_services_dtservice_get_status_and_to_string(void)
 {
     dterr_t* dterr = NULL;
-    test_service_t* svc = NULL;
+    test_dtmc_services_service_t* svc = NULL;
     dtservice_status_t status = { 0 };
     char buf[64] = { 0 };
 
-    DTERR_C(test_service_create(&svc, 0));
+    DTERR_C(test_dtmc_services_service_create(&svc, 0));
 
     DTERR_C(dtservice_get_status((dtservice_handle)svc, &status));
     DTUNITTEST_ASSERT_TRUE(status.state == DTSERVICE_STATE_ACTIVE);
@@ -91,7 +91,7 @@ test_dtmc_services_dtservice_get_status_and_to_string(void)
     DTUNITTEST_ASSERT_TRUE(buf[0] != '\0');
 
 cleanup:
-    test_service_dispose(svc);
+    test_dtmc_services_service_dispose(svc);
     return dterr;
 }
 

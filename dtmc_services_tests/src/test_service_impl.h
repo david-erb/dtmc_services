@@ -8,7 +8,7 @@
 
 #define TEST_SERVICE_MODEL_NUMBER 1
 
-typedef struct test_service_t
+typedef struct test_dtmc_services_service_t
 {
     DTSERVICE_COMMON_MEMBERS
 
@@ -29,11 +29,11 @@ typedef struct test_service_t
 
     // configurable get_status response; defaults to ACTIVE/NULL
     dtservice_state_t configured_state;
-    dterr_t* configured_status_dterr; // owned by test_service_t, disposed on dispose
-} test_service_t;
+    dterr_t* configured_status_dterr; // owned by test_dtmc_services_service_t, disposed on dispose
+} test_dtmc_services_service_t;
 
 extern dterr_t*
-test_service_create(test_service_t** self_ptr, int32_t fail_count);
+test_dtmc_services_service_create(test_dtmc_services_service_t** self_ptr, int32_t fail_count);
 
 extern void
-test_service_dispose(test_service_t* self);
+test_dtmc_services_service_dispose(test_dtmc_services_service_t* self);

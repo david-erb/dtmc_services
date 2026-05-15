@@ -13,20 +13,22 @@
 
 #include "test_service_impl.h"
 
-// All vtable functions are static -- only test_service_create and
-// test_service_dispose need external linkage.  The vtable lives here so
+// All vtable functions are static -- only test_dtmc_services_service_create and
+// test_dtmc_services_service_dispose need external linkage.  The vtable lives here so
 // &test_service_vt is the same address in every translation unit, which keeps
 // dtservice_set_vtable's idempotency check happy.
 
-static dterr_t* test_service_happy_loop(test_service_t* self);
-static dterr_t* test_service_recover(test_service_t* self);
-static dterr_t* test_service_get_status(test_service_t* self, dtservice_status_t* status);
-static dterr_t* test_service_get_metrics(test_service_t* self, dtkvp_list_t* kvp_list);
-static dterr_t* test_service_to_string(test_service_t* self, char* out_string, int32_t out_string_size);
-static void     test_service_dispose_impl(test_service_t* self);
-static dterr_t* test_service_set_stop_poll(test_service_t* self, dtservice_stop_poll_fn fn, void* context);
+static dterr_t* test_service_happy_loop(test_dtmc_services_service_t* self);
+static dterr_t* test_service_recover(test_dtmc_services_service_t* self);
+static dterr_t* test_service_get_status(test_dtmc_services_service_t* self, dtservice_status_t* status);
+static dterr_t* test_service_get_metrics(test_dtmc_services_service_t* self, dtkvp_list_t* kvp_list);
+static dterr_t* test_service_to_string(
+  test_dtmc_services_service_t* self, char* out_string, int32_t out_string_size);
+static void     test_service_dispose_impl(test_dtmc_services_service_t* self);
+static dterr_t* test_service_set_stop_poll(
+  test_dtmc_services_service_t* self, dtservice_stop_poll_fn fn, void* context);
 
-// vtable uses dispose_impl so the name test_service_dispose remains free for
+// vtable uses dispose_impl so the name test_dtmc_services_service_dispose remains free for
 // the public extern that the header declares.
 static dtservice_vt_t test_service_vt = {
     .happy_loop    = (dtservice_happy_loop_fn)test_service_happy_loop,
@@ -40,7 +42,7 @@ static dtservice_vt_t test_service_vt = {
 
 // --------------------------------------------------------------------------------------
 static dterr_t*
-test_service_happy_loop(test_service_t* self)
+test_service_happy_loop(test_dtmc_services_service_t* self)
 {
     self->happy_loop_call_count++;
     if (self->happy_loop_call_count <= self->fail_count)
@@ -64,14 +66,14 @@ test_service_happy_loop(test_service_t* self)
 }
 
 static dterr_t*
-test_service_recover(test_service_t* self)
+test_service_recover(test_dtmc_services_service_t* self)
 {
     self->recover_call_count++;
     return NULL;
 }
 
 static dterr_t*
-test_service_get_status(test_service_t* self, dtservice_status_t* status)
+test_service_get_status(test_dtmc_services_service_t* self, dtservice_status_t* status)
 {
     self->get_status_call_count++;
     status->state = self->configured_state;
@@ -80,7 +82,7 @@ test_service_get_status(test_service_t* self, dtservice_status_t* status)
 }
 
 static dterr_t*
-test_service_get_metrics(test_service_t* self, dtkvp_list_t* kvp_list)
+test_service_get_metrics(test_dtmc_services_service_t* self, dtkvp_list_t* kvp_list)
 {
     (void)kvp_list;
     self->get_metrics_call_count++;
@@ -88,7 +90,7 @@ test_service_get_metrics(test_service_t* self, dtkvp_list_t* kvp_list)
 }
 
 static dterr_t*
-test_service_to_string(test_service_t* self, char* out_string, int32_t out_string_size)
+test_service_to_string(test_dtmc_services_service_t* self, char* out_string, int32_t out_string_size)
 {
     self->to_string_call_count++;
     snprintf(out_string, (size_t)out_string_size, "test_service(fail_count=%d)", (int)self->fail_count);
@@ -96,7 +98,7 @@ test_service_to_string(test_service_t* self, char* out_string, int32_t out_strin
 }
 
 static void
-test_service_dispose_impl(test_service_t* self)
+test_service_dispose_impl(test_dtmc_services_service_t* self)
 {
     if (self == NULL)
         return;
@@ -107,7 +109,7 @@ test_service_dispose_impl(test_service_t* self)
 
 // --------------------------------------------------------------------------------------
 static dterr_t*
-test_service_set_stop_poll(test_service_t* self, dtservice_stop_poll_fn fn, void* context)
+test_service_set_stop_poll(test_dtmc_services_service_t* self, dtservice_stop_poll_fn fn, void* context)
 {
     self->set_stop_poll_call_count++;
     self->stop_poll_fn = fn;
@@ -117,15 +119,16 @@ test_service_set_stop_poll(test_service_t* self, dtservice_stop_poll_fn fn, void
 
 // --------------------------------------------------------------------------------------
 dterr_t*
-test_service_create(test_service_t** self_ptr, int32_t fail_count)
+test_dtmc_services_service_create(test_dtmc_services_service_t** self_ptr, int32_t fail_count)
 {
     dterr_t* dterr = NULL;
-    test_service_t* self = NULL;
+    test_dtmc_services_service_t* self = NULL;
 
     DTERR_ASSERT_NOT_NULL(self_ptr);
     *self_ptr = NULL;
 
-    DTERR_C(dtheaper_alloc_and_zero(sizeof(test_service_t), "test_service_t", (void**)&self));
+    DTERR_C(dtheaper_alloc_and_zero(
+      sizeof(test_dtmc_services_service_t), "test_dtmc_services_service_t", (void**)&self));
     self->model_number = TEST_SERVICE_MODEL_NUMBER;
     self->fail_count = fail_count;
     self->configured_state = DTSERVICE_STATE_ACTIVE;
@@ -143,7 +146,7 @@ cleanup:
 
 // --------------------------------------------------------------------------------------
 void
-test_service_dispose(test_service_t* self)
+test_dtmc_services_service_dispose(test_dtmc_services_service_t* self)
 {
     test_service_dispose_impl(self);
 }

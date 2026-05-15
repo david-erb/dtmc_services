@@ -9,13 +9,13 @@
 
 #include "test_adc_impl.h"
 
-static dterr_t* test_adc_activate(test_adc_t* self DTADC_ACTIVATE_ARGS);
-static dterr_t* test_adc_deactivate(test_adc_t* self DTADC_DEACTIVATE_ARGS);
-static dterr_t* test_adc_get_status(test_adc_t* self DTADC_GET_STATUS_ARGS);
-static dterr_t* test_adc_to_string(test_adc_t* self DTADC_TO_STRING_ARGS);
-static void     test_adc_dispose_impl(test_adc_t* self);
+static dterr_t* test_adc_activate(test_dtmc_services_adc_t* self DTADC_ACTIVATE_ARGS);
+static dterr_t* test_adc_deactivate(test_dtmc_services_adc_t* self DTADC_DEACTIVATE_ARGS);
+static dterr_t* test_adc_get_status(test_dtmc_services_adc_t* self DTADC_GET_STATUS_ARGS);
+static dterr_t* test_adc_to_string(test_dtmc_services_adc_t* self DTADC_TO_STRING_ARGS);
+static void     test_adc_dispose_impl(test_dtmc_services_adc_t* self);
 
-// vtable uses dispose_impl so the name test_adc_dispose remains free for
+// vtable uses dispose_impl so the name test_dtmc_services_adc_dispose remains free for
 // the public extern that the header declares.
 static dtadc_vt_t test_adc_vt = {
     .activate  = (dtadc_activate_fn)test_adc_activate,
@@ -32,7 +32,7 @@ static dtadc_vt_t test_adc_vt = {
 // encode and forward the frame — no background thread needed.
 
 static dterr_t*
-test_adc_activate(test_adc_t* self DTADC_ACTIVATE_ARGS)
+test_adc_activate(test_dtmc_services_adc_t* self DTADC_ACTIVATE_ARGS)
 {
     dterr_t* dterr = NULL;
 
@@ -56,14 +56,14 @@ cleanup:
 }
 
 static dterr_t*
-test_adc_deactivate(test_adc_t* self DTADC_DEACTIVATE_ARGS)
+test_adc_deactivate(test_dtmc_services_adc_t* self DTADC_DEACTIVATE_ARGS)
 {
     self->deactivate_call_count++;
     return NULL;
 }
 
 static dterr_t*
-test_adc_get_status(test_adc_t* self DTADC_GET_STATUS_ARGS)
+test_adc_get_status(test_dtmc_services_adc_t* self DTADC_GET_STATUS_ARGS)
 {
     (void)self;
     status->state = DTADC_STATE_ACTIVE;
@@ -72,14 +72,14 @@ test_adc_get_status(test_adc_t* self DTADC_GET_STATUS_ARGS)
 }
 
 static dterr_t*
-test_adc_to_string(test_adc_t* self DTADC_TO_STRING_ARGS)
+test_adc_to_string(test_dtmc_services_adc_t* self DTADC_TO_STRING_ARGS)
 {
     snprintf(out_string, (size_t)out_string_size, "test_adc(channel_count=%d)", (int)self->channel_count);
     return NULL;
 }
 
 static void
-test_adc_dispose_impl(test_adc_t* self)
+test_adc_dispose_impl(test_dtmc_services_adc_t* self)
 {
     if (self == NULL)
         return;
@@ -89,14 +89,15 @@ test_adc_dispose_impl(test_adc_t* self)
 
 // --------------------------------------------------------------------------------------
 dterr_t*
-test_adc_create(test_adc_t** self_ptr, int32_t channel_count, int32_t scans_to_fire)
+test_dtmc_services_adc_create(test_dtmc_services_adc_t** self_ptr, int32_t channel_count, int32_t scans_to_fire)
 {
     dterr_t*   dterr = NULL;
-    test_adc_t* self = NULL;
+    test_dtmc_services_adc_t* self = NULL;
 
     DTERR_ASSERT_NOT_NULL(self_ptr);
 
-    DTERR_C(dtheaper_alloc_and_zero(sizeof(test_adc_t), "test_adc_t", (void**)&self));
+    DTERR_C(dtheaper_alloc_and_zero(
+      sizeof(test_dtmc_services_adc_t), "test_dtmc_services_adc_t", (void**)&self));
 
     self->model_number  = TEST_ADC_MODEL_NUMBER;
     self->channel_count = channel_count;
@@ -115,7 +116,7 @@ cleanup:
 
 // --------------------------------------------------------------------------------------
 void
-test_adc_dispose(test_adc_t* self)
+test_dtmc_services_adc_dispose(test_dtmc_services_adc_t* self)
 {
     test_adc_dispose_impl(self);
 }

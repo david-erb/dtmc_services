@@ -72,13 +72,13 @@ static dterr_t*
 test_dtmc_services_dtservice_adc2bq_configure(void)
 {
     dterr_t*              dterr    = NULL;
-    test_adc_t*           test_adc = NULL;
+    test_dtmc_services_adc_t* test_adc = NULL;
     dtbufferqueue_handle  free_bq  = NULL;
     dtbufferqueue_handle  full_bq  = NULL;
     dtservice_adc2bq_t*   service  = NULL;
     char                  str_buf[128];
 
-    DTERR_C(test_adc_create(&test_adc, TEST_CHANNEL_COUNT, 0));
+    DTERR_C(test_dtmc_services_adc_create(&test_adc, TEST_CHANNEL_COUNT, 0));
     DTERR_C(dtbufferqueue_create(&free_bq, TEST_BQ_CAPACITY, false));
     DTERR_C(dtbufferqueue_create(&full_bq, TEST_BQ_CAPACITY, false));
     DTERR_C(dtservice_adc2bq_create(&service));
@@ -108,7 +108,7 @@ cleanup:
     dtservice_adc2bq_dispose(service);
     dtbufferqueue_dispose(free_bq);
     dtbufferqueue_dispose(full_bq);
-    test_adc_dispose(test_adc);
+    test_dtmc_services_adc_dispose(test_adc);
     return dterr;
 }
 
@@ -121,7 +121,7 @@ static dterr_t*
 test_dtmc_services_dtservice_adc2bq_produces_frame(void)
 {
     dterr_t*             dterr    = NULL;
-    test_adc_t*          test_adc = NULL;
+    test_dtmc_services_adc_t* test_adc = NULL;
     dtservice_adc2bq_t*  service  = NULL;
     dtbufferqueue_handle free_bq  = NULL;
     dtbufferqueue_handle full_bq  = NULL;
@@ -129,7 +129,7 @@ test_dtmc_services_dtservice_adc2bq_produces_frame(void)
     dtbuffer_t*          buf      = NULL;
 
     // ADC fires exactly one complete batch: TEST_SCAN_COUNT scans
-    DTERR_C(test_adc_create(&test_adc, TEST_CHANNEL_COUNT, TEST_SCAN_COUNT));
+    DTERR_C(test_dtmc_services_adc_create(&test_adc, TEST_CHANNEL_COUNT, TEST_SCAN_COUNT));
     test_adc->channel_values[0] = 1000;
     test_adc->channel_values[1] = 2000;
 
@@ -189,7 +189,7 @@ cleanup:
     dtservice_adc2bq_dispose(service);
     dtbufferqueue_dispose(free_bq);
     dtbufferqueue_dispose(full_bq);
-    test_adc_dispose(test_adc);
+    test_dtmc_services_adc_dispose(test_adc);
     return dterr;
 }
 

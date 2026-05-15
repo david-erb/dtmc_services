@@ -16,6 +16,7 @@
 #include <dtmc_services/dtservices.h>
 
 #define TAG "dtservices"
+#define dtlog_debug(...)
 
 typedef struct dtservices_slot_t
 {

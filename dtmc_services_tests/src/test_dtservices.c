@@ -1,9 +1,11 @@
 #include <stdint.h>
 
 #include <dtcore/dterr.h>
+#include <dtcore/dtlog.h>
 #include <dtcore/dtstr.h>
 #include <dtcore/dtunittest.h>
 
+#include <dtmc_base/dtruntime.h>
 #include <dtmc_base/dttasker.h>
 
 #include <dtmc_services/dtservice.h>
@@ -14,6 +16,8 @@
 
 #include "test_service_impl.h"
 
+#define TAG "test_dtmc_services_dtservices"
+
 // -----------------------------------------------------------------------
 static dterr_t*
 services_run_until_stopped(dtservices_t* services)
@@ -21,7 +25,11 @@ services_run_until_stopped(dtservices_t* services)
     dterr_t* dterr = NULL;
     bool should_stop = false;
     while (!should_stop)
+    {
+        // short sleep to give the service thread(s) a chance to run and call stop_poll_fn if they're looping until stopped
+        dtruntime_sleep_milliseconds(100);
         DTERR_C(dtservices_poll(services, &should_stop));
+    }
     DTERR_C(dtservices_stop(services));
     bool was_any_timeout = false;
     DTERR_C(dtservices_join(services, 5000, &was_any_timeout));
@@ -35,14 +43,15 @@ static dterr_t*
 test_dtmc_services_dtservices_example_basic(void)
 {
     dterr_t* dterr = NULL;
-    test_service_t* svc = NULL;
+    test_dtmc_services_service_t* svc = NULL;
     dtservice_registry_t* registry = NULL;
     dtservices_t* services = NULL;
 
-    DTERR_C(test_service_create(&svc, 0));
+    DTERR_C(test_dtmc_services_service_create(&svc, 0));
 
     DTERR_C(dtservice_registry_create(&registry));
-    DTERR_C(dtservice_registry_add(registry, (dtservice_handle)svc, &(dtservice_registry_config_t){ .priority = DTTASKER_PRIORITY_NORMAL_MEDIUM }));
+    DTERR_C(dtservice_registry_add(
+      registry, (dtservice_handle)svc, &(dtservice_registry_config_t){ .priority = DTTASKER_PRIORITY_NORMAL_MEDIUM }));
 
     DTERR_C(dtservices_create(&services, registry));
     DTERR_C(dtservices_start(services));
@@ -54,7 +63,7 @@ test_dtmc_services_dtservices_example_basic(void)
 cleanup:
     dtservices_dispose(services);
     dtservice_registry_dispose(registry);
-    test_service_dispose(svc);
+    test_dtmc_services_service_dispose(svc);
     return dterr;
 }
 
@@ -68,7 +77,7 @@ test_dtmc_services_dtservices_multiple_with_recovery(void)
     dterr_t* dterr = NULL;
     int32_t const svc_count = 3;
     int32_t const fail_counts[3] = { 0, 2, 1 };
-    test_service_t* svc[3] = { NULL };
+    test_dtmc_services_service_t* svc[3] = { NULL };
     dtservice_registry_t* registry = NULL;
     dtservices_t* services = NULL;
 
@@ -76,8 +85,9 @@ test_dtmc_services_dtservices_multiple_with_recovery(void)
 
     for (int32_t i = 0; i < svc_count; i++)
     {
-        DTERR_C(test_service_create(&svc[i], fail_counts[i]));
-        DTERR_C(dtservice_registry_add(registry, (dtservice_handle)svc[i], &(dtservice_registry_config_t){ .priority = DTTASKER_PRIORITY_NORMAL_MEDIUM }));
+        DTERR_C(test_dtmc_services_service_create(&svc[i], fail_counts[i]));
+        DTERR_C(dtservice_registry_add(
+          registry, (dtservice_handle)svc[i], &(dtservice_registry_config_t){ .priority = DTTASKER_PRIORITY_NORMAL_MEDIUM }));
     }
 
     DTERR_C(dtservices_create(&services, registry));
@@ -94,7 +104,7 @@ cleanup:
     dtservices_dispose(services);
     dtservice_registry_dispose(registry);
     for (int32_t i = 0; i < svc_count; i++)
-        test_service_dispose(svc[i]);
+        test_dtmc_services_service_dispose(svc[i]);
     return dterr;
 }
 
@@ -104,15 +114,16 @@ static dterr_t*
 test_dtmc_services_dtservices_concat_format_single(void)
 {
     dterr_t* dterr = NULL;
-    test_service_t* svc = NULL;
+    test_dtmc_services_service_t* svc = NULL;
     dtservice_registry_t* registry = NULL;
     dtservices_t* services = NULL;
     char* out = NULL;
 
-    DTERR_C(test_service_create(&svc, 0));
+    DTERR_C(test_dtmc_services_service_create(&svc, 0));
 
     DTERR_C(dtservice_registry_create(&registry));
-    DTERR_C(dtservice_registry_add(registry, (dtservice_handle)svc, &(dtservice_registry_config_t){ .priority = DTTASKER_PRIORITY_NORMAL_MEDIUM }));
+    DTERR_C(dtservice_registry_add(
+      registry, (dtservice_handle)svc, &(dtservice_registry_config_t){ .priority = DTTASKER_PRIORITY_NORMAL_MEDIUM }));
 
     DTERR_C(dtservices_create(&services, registry));
     DTERR_C(dtservices_start(services));
@@ -129,7 +140,7 @@ cleanup:
     dtstr_dispose(out);
     dtservices_dispose(services);
     dtservice_registry_dispose(registry);
-    test_service_dispose(svc);
+    test_dtmc_services_service_dispose(svc);
     return dterr;
 }
 
@@ -140,7 +151,7 @@ test_dtmc_services_dtservices_concat_format_multiple(void)
 {
     dterr_t* dterr = NULL;
     int32_t const svc_count = 3;
-    test_service_t* svc[3] = { NULL };
+    test_dtmc_services_service_t* svc[3] = { NULL };
     dtservice_registry_t* registry = NULL;
     dtservices_t* services = NULL;
     char* out = NULL;
@@ -148,8 +159,9 @@ test_dtmc_services_dtservices_concat_format_multiple(void)
     DTERR_C(dtservice_registry_create(&registry));
     for (int32_t i = 0; i < svc_count; i++)
     {
-        DTERR_C(test_service_create(&svc[i], 0));
-        DTERR_C(dtservice_registry_add(registry, (dtservice_handle)svc[i], &(dtservice_registry_config_t){ .priority = DTTASKER_PRIORITY_NORMAL_MEDIUM }));
+        DTERR_C(test_dtmc_services_service_create(&svc[i], 0));
+        DTERR_C(dtservice_registry_add(
+          registry, (dtservice_handle)svc[i], &(dtservice_registry_config_t){ .priority = DTTASKER_PRIORITY_NORMAL_MEDIUM }));
     }
 
     DTERR_C(dtservices_create(&services, registry));
@@ -168,7 +180,7 @@ cleanup:
     dtservices_dispose(services);
     dtservice_registry_dispose(registry);
     for (int32_t i = 0; i < svc_count; i++)
-        test_service_dispose(svc[i]);
+        test_dtmc_services_service_dispose(svc[i]);
     return dterr;
 }
 
@@ -178,15 +190,16 @@ static dterr_t*
 test_dtmc_services_dtservices_concat_format_with_error(void)
 {
     dterr_t* dterr = NULL;
-    test_service_t* svc = NULL;
+    test_dtmc_services_service_t* svc = NULL;
     dtservice_registry_t* registry = NULL;
     dtservices_t* services = NULL;
     char* out = NULL;
 
-    DTERR_C(test_service_create(&svc, 0));
+    DTERR_C(test_dtmc_services_service_create(&svc, 0));
 
     DTERR_C(dtservice_registry_create(&registry));
-    DTERR_C(dtservice_registry_add(registry, (dtservice_handle)svc, &(dtservice_registry_config_t){ .priority = DTTASKER_PRIORITY_NORMAL_MEDIUM }));
+    DTERR_C(dtservice_registry_add(
+      registry, (dtservice_handle)svc, &(dtservice_registry_config_t){ .priority = DTTASKER_PRIORITY_NORMAL_MEDIUM }));
 
     DTERR_C(dtservices_create(&services, registry));
     DTERR_C(dtservices_start(services));
@@ -206,7 +219,7 @@ cleanup:
     dtstr_dispose(out);
     dtservices_dispose(services);
     dtservice_registry_dispose(registry);
-    test_service_dispose(svc);
+    test_dtmc_services_service_dispose(svc);
     return dterr;
 }
 
@@ -218,15 +231,16 @@ static dterr_t*
 test_dtmc_services_dtservices_stop_poll(void)
 {
     dterr_t* dterr = NULL;
-    test_service_t* svc = NULL;
+    test_dtmc_services_service_t* svc = NULL;
     dtservice_registry_t* registry = NULL;
     dtservices_t* services = NULL;
 
-    DTERR_C(test_service_create(&svc, 0));
+    DTERR_C(test_dtmc_services_service_create(&svc, 0));
     svc->loops_until_stopped = true;
 
     DTERR_C(dtservice_registry_create(&registry));
-    DTERR_C(dtservice_registry_add(registry, (dtservice_handle)svc, &(dtservice_registry_config_t){ .priority = DTTASKER_PRIORITY_NORMAL_MEDIUM }));
+    DTERR_C(dtservice_registry_add(
+      registry, (dtservice_handle)svc, &(dtservice_registry_config_t){ .priority = DTTASKER_PRIORITY_NORMAL_MEDIUM }));
 
     DTERR_C(dtservices_create(&services, registry));
     DTERR_C(dtservices_start(services));
@@ -241,7 +255,7 @@ test_dtmc_services_dtservices_stop_poll(void)
 cleanup:
     dtservices_dispose(services);
     dtservice_registry_dispose(registry);
-    test_service_dispose(svc);
+    test_dtmc_services_service_dispose(svc);
     return dterr;
 }
 
